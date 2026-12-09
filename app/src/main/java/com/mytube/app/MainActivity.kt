@@ -3,13 +3,13 @@ package com.mytube.app
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
-import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
@@ -19,7 +19,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import kotlin.math.abs
 
 class MainActivity : Activity() {
 
@@ -29,11 +28,7 @@ class MainActivity : Activity() {
     private lateinit var fullScreenContainer: FrameLayout
     private lateinit var rootLayout: FrameLayout
 
-    private var startY = 0f
-    private var startX = 0f
-    private var isDraggingDown = false
-
-    private val adBlockScript = """
+    private val adBlockAndMiniPlayerScript = """
         (function() {
             if (window.myTubeInjected) return;
             window.myTubeInjected = true;
@@ -51,8 +46,135 @@ class MainActivity : Activity() {
                 video {
                     background-color: #000 !important;
                 }
+                #player-container-id.mytube-mini {
+                    position: fixed !important;
+                    top: auto !important;
+                    left: auto !important;
+                    bottom: 16px !important;
+                    right: 16px !important;
+                    width: 192px !important;
+                    height: 108px !important;
+                    z-index: 999999 !important;
+                    border-radius: 12px !important;
+                    overflow: hidden !important;
+                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85) !important;
+                    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+                    transition: all 0.22s ease !important;
+                }
+                #player-container-id.mytube-mini video,
+                #player-container-id.mytube-mini #movie_player {
+                    width: 192px !important;
+                    height: 108px !important;
+                }
+                body.mytube-mini-active ytm-watch {
+                    padding-top: 56px !important;
+                }
+                #mytube-mini-close {
+                    display: none;
+                    position: fixed;
+                    bottom: 100px;
+                    right: 22px;
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    background: rgba(0, 0, 0, 0.78);
+                    color: #fff;
+                    font-size: 14px;
+                    font-weight: bold;
+                    line-height: 24px;
+                    text-align: center;
+                    z-index: 1000000;
+                    border: 1px solid rgba(255,255,255,0.3);
+                }
+                body.mytube-mini-active #mytube-mini-close {
+                    display: block;
+                }
             `;
             document.head.appendChild(style);
+
+            const closeBtn = document.createElement('div');
+            closeBtn.id = 'mytube-mini-close';
+            closeBtn.innerText = '✕';
+            document.body.appendChild(closeBtn);
+
+            function setMiniPlayer(enable) {
+                const container = document.querySelector('#player-container-id');
+                if (!container) return;
+                if (enable) {
+                    container.classList.add('mytube-mini');
+                    document.body.classList.add('mytube-mini-active');
+                } else {
+                    container.classList.remove('mytube-mini');
+                    document.body.classList.remove('mytube-mini-active');
+                    container.style.transform = '';
+                }
+            }
+
+            closeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const video = document.querySelector('video');
+                if (video) video.pause();
+                setMiniPlayer(false);
+                if (window.history.length > 1) {
+                    window.history.back();
+                }
+            });
+
+            let startY = 0;
+            let startX = 0;
+            let draggingPlayer = false;
+
+            document.addEventListener('touchstart', (e) => {
+                const container = document.querySelector('#player-container-id');
+                if (!container || container.classList.contains('mytube-mini')) return;
+                if (container.contains(e.target)) {
+                    startY = e.touches[0].clientY;
+                    startX = e.touches[0].clientX;
+                    draggingPlayer = false;
+                } else {
+                    startY = 0;
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchmove', (e) => {
+                if (!startY) return;
+                const container = document.querySelector('#player-container-id');
+                if (!container || container.classList.contains('mytube-mini')) return;
+
+                const dy = e.touches[0].clientY - startY;
+                const dx = e.touches[0].clientX - startX;
+
+                if (dy > 20 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+                    draggingPlayer = true;
+                    const scale = Math.max(0.55, 1 - dy / 700);
+                    container.style.transition = 'none';
+                    container.style.transform = `translateY(${'$'}{dy * 0.5}px) scale(${'$'}{scale})`;
+                }
+            }, { passive: true });
+
+            document.addEventListener('touchend', (e) => {
+                if (!startY) return;
+                const container = document.querySelector('#player-container-id');
+                if (container && draggingPlayer) {
+                    const dy = (e.changedTouches[0]?.clientY || startY) - startY;
+                    container.style.transition = 'all 0.22s ease';
+                    container.style.transform = '';
+                    if (dy > 95) {
+                        setMiniPlayer(true);
+                    }
+                }
+                startY = 0;
+                draggingPlayer = false;
+            });
+
+            document.addEventListener('click', (e) => {
+                const container = document.querySelector('#player-container-id');
+                if (container && container.classList.contains('mytube-mini') && container.contains(e.target)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setMiniPlayer(false);
+                }
+            }, true);
 
             setInterval(() => {
                 const player = document.querySelector('#movie_player');
@@ -72,6 +194,10 @@ class MainActivity : Activity() {
                 if (skipBtn) {
                     skipBtn.click();
                 }
+
+                if (!location.pathname.startsWith('/watch')) {
+                    setMiniPlayer(false);
+                }
             }, 300);
 
             Object.defineProperty(document, 'hidden', { get: () => false });
@@ -82,7 +208,7 @@ class MainActivity : Activity() {
         })();
     """.trimIndent()
 
-    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -115,60 +241,6 @@ class MainActivity : Activity() {
             }
         }
 
-        webView.setOnTouchListener { _, event ->
-            val currentUrl = webView.url ?: ""
-            val isWatchingVideo = currentUrl.contains("/watch") || customView != null
-
-            if (!isWatchingVideo) {
-                return@setOnTouchListener false
-            }
-
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startY = event.rawY
-                    startX = event.rawX
-                    isDraggingDown = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dy = event.rawY - startY
-                    val dx = event.rawX - startX
-                    if (startY < resources.displayMetrics.heightPixels * 0.42f && dy > 25f && abs(dy) > abs(dx) * 1.5f) {
-                        isDraggingDown = true
-                        val targetView = if (customView != null) fullScreenContainer else webView
-                        targetView.translationY = dy * 0.65f
-                        val scale = (1f - (dy / 2200f)).coerceIn(0.75f, 1f)
-                        targetView.scaleX = scale
-                        targetView.scaleY = scale
-                        return@setOnTouchListener true
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (isDraggingDown) {
-                        val dy = event.rawY - startY
-                        val targetView = if (customView != null) fullScreenContainer else webView
-                        targetView.animate()
-                            .translationY(0f)
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(180)
-                            .withEndAction {
-                                if (dy > 180f) {
-                                    if (customView != null) {
-                                        webView.webChromeClient?.onHideCustomView()
-                                    } else {
-                                        minimizeToPipOrBack()
-                                    }
-                                }
-                            }
-                            .start()
-                        isDraggingDown = false
-                        return@setOnTouchListener true
-                    }
-                }
-            }
-            false
-        }
-
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
@@ -181,12 +253,12 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                view?.evaluateJavascript(adBlockScript, null)
+                view?.evaluateJavascript(adBlockAndMiniPlayerScript, null)
             }
 
             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
-                view?.evaluateJavascript(adBlockScript, null)
+                view?.evaluateJavascript(adBlockAndMiniPlayerScript, null)
             }
         }
 
@@ -207,67 +279,8 @@ class MainActivity : Activity() {
                 fullScreenContainer.addView(view)
                 fullScreenContainer.visibility = View.VISIBLE
                 webView.visibility = View.GONE
-            }
 
-            override fun onHideCustomView() {
-                if (customView == null) return
-                fullScreenContainer.removeView(customView)
-                fullScreenContainer.visibility = View.GONE
-                customView = null
-                customViewCallback?.onCustomViewHidden()
-                webView.visibility = View.VISIBLE
-            }
-        }
-
-        rootLayout.addView(webView)
-        rootLayout.addView(fullScreenContainer)
-        setContentView(rootLayout)
-
-        webView.loadUrl("https://m.youtube.com")
-    }
-
-    private fun minimizeToPipOrBack() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val params = PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .build()
-                enterPictureInPictureMode(params)
-                return
-            } catch (_: Exception) {
-            }
-        }
-        if (webView.canGoBack()) {
-            webView.goBack()
-        }
-    }
-
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (isInPictureInPictureMode) {
-            webView.evaluateJavascript(
-                "document.querySelector('video')?.scrollIntoView({block: 'center'});",
-                null
-            )
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (customView != null) {
-            webView.webChromeClient?.onHideCustomView()
-        } else if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
-
-    class CustomWebView(context: android.content.Context) : WebView(context) {
-        override fun onWindowVisibilityChanged(visibility: Int) {
-            if (visibility != View.GONE) {
-                super.onWindowVisibilityChanged(View.VISIBLE)
-            }
-        }
-    }
-}
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM
