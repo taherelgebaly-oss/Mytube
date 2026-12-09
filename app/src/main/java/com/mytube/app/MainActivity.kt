@@ -28,7 +28,7 @@ class MainActivity : Activity() {
     private lateinit var fullScreenContainer: FrameLayout
     private lateinit var rootLayout: FrameLayout
 
-    private val adBlockAndMiniPlayerScript = """
+    private val myTubeScript = """
         (function() {
             if (window.myTubeInjected) return;
             window.myTubeInjected = true;
@@ -148,7 +148,7 @@ class MainActivity : Activity() {
                     draggingPlayer = true;
                     const scale = Math.max(0.55, 1 - dy / 700);
                     container.style.transition = 'none';
-                    container.style.transform = `translateY(${'$'}{dy * 0.5}px) scale(${'$'}{scale})`;
+                    container.style.transform = 'translateY(' + (dy * 0.5) + 'px) scale(' + scale + ')';
                 }
             }, { passive: true });
 
@@ -216,35 +216,31 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.BLACK
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
 
-        rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-        }
+        rootLayout = FrameLayout(this)
+        rootLayout.setBackgroundColor(Color.BLACK)
 
-        fullScreenContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            visibility = View.GONE
-        }
+        fullScreenContainer = FrameLayout(this)
+        fullScreenContainer.setBackgroundColor(Color.BLACK)
+        fullScreenContainer.visibility = View.GONE
 
-        webView = CustomWebView(this).apply {
-            setBackgroundColor(Color.BLACK)
-            overScrollMode = View.OVER_SCROLL_NEVER
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                databaseEnabled = true
-                mediaPlaybackRequiresUserGesture = false
-                cacheMode = WebSettings.LOAD_DEFAULT
-                useWideViewPort = true
-                loadWithOverviewMode = true
-                userAgentString = "Mozilla/5.0 (Linux; Android 15; SM-S721B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-            }
-        }
+        webView = CustomWebView(this)
+        webView.setBackgroundColor(Color.BLACK)
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-        CookieManager.getInstance().apply {
-            setAcceptCookie(true)
-            setAcceptThirdPartyCookies(webView, true)
-        }
+        val ws = webView.settings
+        ws.javaScriptEnabled = true
+        ws.domStorageEnabled = true
+        ws.databaseEnabled = true
+        ws.mediaPlaybackRequiresUserGesture = false
+        ws.cacheMode = WebSettings.LOAD_DEFAULT
+        ws.useWideViewPort = true
+        ws.loadWithOverviewMode = true
+        ws.userAgentString = "Mozilla/5.0 (Linux; Android 15; SM-S721B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(webView, true)
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -253,20 +249,20 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                view?.evaluateJavascript(adBlockAndMiniPlayerScript, null)
+                view?.evaluateJavascript(myTubeScript, null)
             }
 
             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
-                view?.evaluateJavascript(adBlockAndMiniPlayerScript, null)
+                view?.evaluateJavascript(myTubeScript, null)
             }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun getDefaultVideoPoster(): Bitmap {
-                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
-                    eraseColor(Color.BLACK)
-                }
+                val bmp = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                bmp.eraseColor(Color.BLACK)
+                return bmp
             }
 
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
@@ -283,4 +279,73 @@ class MainActivity : Activity() {
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 @Suppress("DEPRECATION")
                 window.decorView.systemUiVisibility = (
-                    View.SYSTEM
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                )
+            }
+
+            override fun onHideCustomView() {
+                if (customView == null) return
+                fullScreenContainer.removeView(customView)
+                fullScreenContainer.visibility = View.GONE
+                customView = null
+                customViewCallback?.onCustomViewHidden()
+                webView.visibility = View.VISIBLE
+
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+            }
+        }
+
+        rootLayout.addView(webView)
+        rootLayout.addView(fullScreenContainer)
+        setContentView(rootLayout)
+
+        webView.loadUrl("https://m.youtube.com")
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        val currentUrl = webView.url ?: ""
+        if (currentUrl.contains("/watch") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) {
+            webView.evaluateJavascript(
+                "document.querySelector('#player-container-id')?.classList.remove('mytube-mini'); document.querySelector('video')?.scrollIntoView({block: 'center'});",
+                null
+            )
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (customView != null) {
+            webView.webChromeClient?.onHideCustomView()
+        } else if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    class CustomWebView(context: android.content.Context) : WebView(context) {
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            if (visibility != View.GONE) {
+                super.onWindowVisibilityChanged(View.VISIBLE)
+            }
+        }
+    }
+}
