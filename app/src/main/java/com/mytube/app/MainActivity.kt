@@ -215,7 +215,7 @@ class MainActivity : Activity() {
             setInterval(() => {
                 const player = document.querySelector('#movie_player');
                 const video = document.querySelector('video');
-                
+
                 if (player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'))) {
                     if (video) {
                         video.muted = true;
