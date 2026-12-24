@@ -3,6 +3,7 @@ package com.mytube.app
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -11,6 +12,8 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -19,6 +22,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 
 class MainActivity : Activity() {
 
@@ -27,9 +32,11 @@ class MainActivity : Activity() {
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private lateinit var fullScreenContainer: FrameLayout
     private lateinit var rootLayout: FrameLayout
+    private var backInvokedCallback: OnBackInvokedCallback? = null
 
     private val myTubeScript = """
         (function() {
+            if (!document.head || !document.body) return;
             if (window.myTubeInjected) return;
             window.myTubeInjected = true;
 
@@ -110,7 +117,16 @@ class MainActivity : Activity() {
 
             function setMiniPlayer(enable) {
                 const box = getPlayerBox();
-                if (!box) return;
+                const isActive = document.body.classList.contains('mytube-mini-active');
+                if (!box) {
+                    if (!enable && isActive) {
+                        document.body.classList.remove('mytube-mini-active');
+                    }
+                    return;
+                }
+                if (enable === isActive && box.classList.contains('mytube-mini-player') === enable) {
+                    return;
+                }
                 box.style.transition = 'width 0.25s ease, height 0.25s ease, transform 0.25s ease';
                 box.style.transform = '';
                 if (enable) {
@@ -128,7 +144,7 @@ class MainActivity : Activity() {
                 const video = document.querySelector('video');
                 if (video) video.pause();
                 setMiniPlayer(false);
-                if (window.history.length > 1) {
+                if (location.pathname.startsWith('/watch') && window.history.length > 1 && document.referrer.includes('youtube.com')) {
                     window.history.back();
                 }
             }, true);
@@ -211,6 +227,7 @@ class MainActivity : Activity() {
 
             document.addEventListener('click', (e) => {
                 if (e.target === closeBtn) return;
+                if (e.target && e.target.closest && e.target.closest('button, .ytp-play-button')) return;
                 const box = getPlayerBox();
                 if (box && box.classList.contains('mytube-mini-player')) {
                     const rect = box.getBoundingClientRect();
@@ -223,18 +240,37 @@ class MainActivity : Activity() {
                 }
             }, true);
 
-            setInterval(() => {
+            let adActive = false;
+            let prevMuted = false;
+            let prevPlaybackRate = 1.0;
+
+            if (window.myTubeInterval) {
+                clearInterval(window.myTubeInterval);
+            }
+            window.myTubeInterval = setInterval(() => {
                 const player = document.querySelector('#movie_player');
                 const video = document.querySelector('video');
+                const isAd = Boolean(player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting')));
 
-                if (player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'))) {
+                if (isAd) {
                     if (video) {
+                        if (!adActive) {
+                            prevMuted = video.muted;
+                            prevPlaybackRate = video.playbackRate || 1.0;
+                            adActive = true;
+                        }
                         video.muted = true;
-                        if (isFinite(video.duration) && video.duration > 0) {
+                        if (isFinite(video.duration) && video.duration > 0.1) {
                             video.currentTime = video.duration - 0.1;
                         }
                         video.playbackRate = 16.0;
                     }
+                } else if (adActive) {
+                    if (video) {
+                        video.muted = prevMuted;
+                        video.playbackRate = prevPlaybackRate;
+                    }
+                    adActive = false;
                 }
 
                 const skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
@@ -242,13 +278,15 @@ class MainActivity : Activity() {
                     skipBtn.click();
                 }
 
-                if (!location.pathname.startsWith('/watch')) {
+                if (!location.pathname.startsWith('/watch') && document.body.classList.contains('mytube-mini-active')) {
                     setMiniPlayer(false);
                 }
             }, 300);
 
-            Object.defineProperty(document, 'hidden', { get: () => false });
-            Object.defineProperty(document, 'visibilityState', { get: () => 'visible' });
+            try {
+                Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+                Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
+            } catch (_) {}
             document.addEventListener('visibilitychange', (e) => {
                 e.stopImmediatePropagation();
             }, true);
@@ -283,7 +321,9 @@ class MainActivity : Activity() {
         ws.cacheMode = WebSettings.LOAD_DEFAULT
         ws.useWideViewPort = true
         ws.loadWithOverviewMode = true
-        ws.userAgentString = "Mozilla/5.0 (Linux; Android 15; SM-S721B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        ws.userAgentString = ws.userAgentString
+            .replace("; wv", "")
+            .replace(Regex("""\sVersion/\d+(\.\d+)*"""), "")
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -297,11 +337,13 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(myTubeScript, null)
+                updatePipParams(url)
             }
 
             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
                 view?.evaluateJavascript(myTubeScript, null)
+                updatePipParams(url)
             }
         }
 
@@ -324,12 +366,7 @@ class MainActivity : Activity() {
                 webView.visibility = View.GONE
 
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = (
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
+                setSystemBarsVisible(false)
             }
 
             override fun onHideCustomView() {
@@ -338,11 +375,11 @@ class MainActivity : Activity() {
                 fullScreenContainer.visibility = View.GONE
                 customView = null
                 customViewCallback?.onCustomViewHidden()
+                customViewCallback = null
                 webView.visibility = View.VISIBLE
 
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                setSystemBarsVisible(true)
             }
         }
 
@@ -350,13 +387,58 @@ class MainActivity : Activity() {
         rootLayout.addView(fullScreenContainer)
         setContentView(rootLayout)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val callback = OnBackInvokedCallback { handleBackNavigation() }
+            backInvokedCallback = callback
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback
+            )
+        }
+
         webView.loadUrl("https://m.youtube.com")
+    }
+
+    private fun setSystemBarsVisible(visible: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return
+            if (visible) {
+                controller.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+            } else {
+                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (visible) {
+                View.SYSTEM_UI_FLAG_VISIBLE
+            } else {
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            }
+        }
+    }
+
+    private fun updatePipParams(url: String?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val isWatchPage = url?.contains("/watch") == true
+            try {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .setAutoEnterEnabled(isWatchPage)
+                    .build()
+                setPictureInPictureParams(params)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        if (!::webView.isInitialized) return
         val currentUrl = webView.url ?: ""
-        if (currentUrl.contains("/watch") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        if (currentUrl.contains("/watch") && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             try {
                 val params = PictureInPictureParams.Builder()
                     .setAspectRatio(Rational(16, 9))
@@ -369,26 +451,63 @@ class MainActivity : Activity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (isInPictureInPictureMode) {
+        if (isInPictureInPictureMode && ::webView.isInitialized) {
             webView.evaluateJavascript(
-                "document.querySelector('.mytube-mini-player')?.classList.remove('mytube-mini-player'); document.body.classList.remove('mytube-mini-active'); document.querySelector('video')?.scrollIntoView({block: 'center'});",
+                "const mini = document.querySelector('.mytube-mini-player'); if (mini) { mini.style.transition = ''; mini.style.transform = ''; mini.classList.remove('mytube-mini-player'); } document.body?.classList.remove('mytube-mini-active'); document.querySelector('video')?.scrollIntoView({block: 'center'});",
                 null
             )
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (customView != null) {
+    private fun handleBackNavigation() {
+        if (customView != null && ::webView.isInitialized) {
             webView.webChromeClient?.onHideCustomView()
-        } else if (webView.canGoBack()) {
+        } else if (::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
         } else {
+            finish()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (customView != null && ::webView.isInitialized) {
+            webView.webChromeClient?.onHideCustomView()
+        } else if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            @Suppress("DEPRECATION")
             super.onBackPressed()
         }
     }
 
-    class CustomWebView(context: android.content.Context) : WebView(context) {
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) {
+            webView.onResume()
+        }
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backInvokedCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            backInvokedCallback = null
+        }
+        if (customView != null) {
+            fullScreenContainer.removeView(customView)
+            customViewCallback?.onCustomViewHidden()
+            customView = null
+            customViewCallback = null
+        }
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            rootLayout.removeView(webView)
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
+
+    class CustomWebView(context: Context) : WebView(context) {
         override fun onWindowVisibilityChanged(visibility: Int) {
             if (visibility != View.GONE) {
                 super.onWindowVisibilityChanged(View.VISIBLE)
