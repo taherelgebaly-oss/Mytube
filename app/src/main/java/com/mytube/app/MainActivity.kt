@@ -64,34 +64,93 @@ class MainActivity : Activity() {
                     right: 0 !important;
                     bottom: auto !important;
                     z-index: 999999 !important;
-                    transform-origin: center top !important;
-                    border-radius: 12px !important;
+                    transform-origin: top center !important;
                     overflow: hidden !important;
-                    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85) !important;
-                    will-change: transform;
+                    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+                    will-change: transform, border-radius;
+                }
+                #mytube-mini-bar {
+                    display: none;
+                    position: fixed;
+                    height: 74px;
+                    background: #0f0f0f;
+                    border: 1px solid rgba(255, 255, 255, 0.12);
+                    border-radius: 12px;
+                    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+                    z-index: 999998;
+                    flex-direction: row;
+                    align-items: center;
+                    overflow: hidden;
+                    touch-action: none;
+                    user-select: none;
+                    color: #fff;
+                    font-family: system-ui, -apple-system, sans-serif;
+                    will-change: transform, opacity;
+                }
+                body.mytube-mini-active #mytube-mini-bar {
+                    display: flex;
+                }
+                #mytube-mini-slot {
+                    width: 132px;
+                    height: 74px;
+                    flex-shrink: 0;
+                    background: #000;
+                }
+                #mytube-mini-controls {
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                    padding: 0 8px 0 10px;
+                    flex: 1;
+                    min-width: 0;
+                    height: 100%;
+                }
+                #mytube-mini-title {
+                    font-size: 13px;
+                    font-weight: 500;
+                    line-height: 1.3;
+                    color: #fff;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    flex: 1;
+                    min-width: 0;
+                    padding: 0 4px;
+                }
+                .mytube-mini-btn {
+                    background: transparent;
+                    color: #fff;
+                    border: 0;
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                    padding: 0;
+                    cursor: pointer;
+                }
+                .mytube-mini-btn:active {
+                    background: rgba(255, 255, 255, 0.14);
                 }
                 .mytube-mini-player {
                     position: fixed !important;
-                    top: auto !important;
-                    left: auto !important;
-                    bottom: 16px !important;
-                    right: 16px !important;
-                    width: 200px !important;
-                    height: 112px !important;
-                    min-width: 200px !important;
-                    min-height: 112px !important;
-                    max-width: 200px !important;
-                    max-height: 112px !important;
+                    width: 132px !important;
+                    height: 74px !important;
+                    min-width: 132px !important;
+                    min-height: 74px !important;
+                    max-width: 132px !important;
+                    max-height: 74px !important;
+                    right: auto !important;
+                    bottom: auto !important;
                     padding: 0 !important;
                     margin: 0 !important;
                     z-index: 999999 !important;
-                    border-radius: 12px !important;
                     overflow: hidden !important;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.9) !important;
-                    border: 1px solid rgba(255, 255, 255, 0.25) !important;
                     background: #000 !important;
                     touch-action: none !important;
-                    transition: width 0.22s ease, height 0.22s ease, transform 0.22s ease, border-radius 0.22s ease;
+                    will-change: transform, opacity;
                 }
                 .mytube-mini-player ytm-player,
                 .mytube-mini-player #player,
@@ -124,7 +183,7 @@ class MainActivity : Activity() {
                     top: 0;
                     left: 50%;
                     transform: translateX(-50%);
-                    width: 72px;
+                    width: 76px;
                     height: 22px;
                     z-index: 999998;
                     touch-action: none;
@@ -134,34 +193,14 @@ class MainActivity : Activity() {
                 #mytube-drag-handle::after {
                     content: '';
                     display: block;
-                    width: 38px;
+                    width: 44px;
                     height: 4px;
-                    border-radius: 2px;
-                    background: rgba(255, 255, 255, 0.55);
+                    border-radius: 999px;
+                    background: rgba(255, 255, 255, 0.45);
                     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
                 }
                 body.mytube-watch-active:not(.mytube-mini-active) #mytube-drag-handle {
                     display: flex;
-                }
-                #mytube-mini-close {
-                    display: none;
-                    position: fixed;
-                    width: 28px;
-                    height: 28px;
-                    border-radius: 50%;
-                    background: rgba(0, 0, 0, 0.88);
-                    color: #fff;
-                    font-size: 14px;
-                    font-weight: bold;
-                    line-height: 28px;
-                    text-align: center;
-                    z-index: 1000001;
-                    border: 1px solid rgba(255,255,255,0.4);
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
-                    touch-action: none;
-                }
-                body.mytube-mini-active #mytube-mini-close {
-                    display: block;
                 }
                 #mytube-player-spacer {
                     display: none;
@@ -171,15 +210,36 @@ class MainActivity : Activity() {
             `;
             document.head.appendChild(style);
 
+            const MINI_W = 340;
+            const MINI_H = 74;
+            const MARGIN = 12;
+            const SPRING = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, border-radius 0.2s ease';
+
+            const ICON_PLAY = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+            const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+            const ICON_CLOSE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+
             const dragHandle = document.createElement('div');
             dragHandle.id = 'mytube-drag-handle';
             dragHandle.setAttribute('aria-label', 'Minimize video');
             document.body.appendChild(dragHandle);
 
-            const closeBtn = document.createElement('div');
-            closeBtn.id = 'mytube-mini-close';
-            closeBtn.innerText = '✕';
-            document.body.appendChild(closeBtn);
+            const miniBar = document.createElement('div');
+            miniBar.id = 'mytube-mini-bar';
+            miniBar.setAttribute('dir', 'rtl');
+            miniBar.innerHTML =
+                '<div id="mytube-mini-slot"></div>' +
+                '<div id="mytube-mini-controls">' +
+                    '<div id="mytube-mini-title" dir="auto">MyTube</div>' +
+                    '<button type="button" class="mytube-mini-btn" id="mytube-mini-play" aria-label="Play/Pause">' + ICON_PAUSE + '</button>' +
+                    '<button type="button" class="mytube-mini-btn" id="mytube-mini-close" aria-label="Close">' + ICON_CLOSE + '</button>' +
+                '</div>';
+            document.body.appendChild(miniBar);
+
+            const miniSlot = document.getElementById('mytube-mini-slot');
+            const miniTitle = document.getElementById('mytube-mini-title');
+            const playBtn = document.getElementById('mytube-mini-play');
+            const closeBtn = document.getElementById('mytube-mini-close');
 
             const spacer = document.createElement('div');
             spacer.id = 'mytube-player-spacer';
@@ -190,25 +250,72 @@ class MainActivity : Activity() {
                     || document.querySelector('#movie_player');
             }
 
-            function clearInlinePosition(box) {
-                box.style.removeProperty('top');
-                box.style.removeProperty('left');
-                box.style.removeProperty('right');
-                box.style.removeProperty('bottom');
-                box.style.removeProperty('transform');
-                box.style.removeProperty('transition');
+            function getDetailsEl() {
+                return document.querySelector('ytm-single-column-watch-next-results-renderer')
+                    || document.querySelector('ytm-watch-next-results-renderer')
+                    || document.querySelector('ytm-item-section-renderer');
             }
 
-            function positionCloseBtn() {
+            function resetDetailsOpacity() {
+                const det = getDetailsEl();
+                if (det) {
+                    det.style.removeProperty('opacity');
+                    det.style.removeProperty('transition');
+                }
+            }
+
+            function syncMiniMeta() {
+                const titleEl = document.querySelector(
+                    'h2.slim-video-information-title, .slim-video-information-title, ytm-slim-video-metadata-section-renderer h2, #title h1'
+                );
+                const rawTitle = (titleEl && titleEl.textContent ? titleEl.textContent.trim() : '')
+                    || document.title.replace(/\s*-\s*YouTube$/i, '').trim()
+                    || 'MyTube';
+                if (miniTitle.textContent !== rawTitle) {
+                    miniTitle.textContent = rawTitle;
+                }
+                const video = document.querySelector('video');
+                const targetIcon = (video && video.paused) ? ICON_PLAY : ICON_PAUSE;
+                if (playBtn.getAttribute('data-state') !== (video && video.paused ? 'paused' : 'playing')) {
+                    playBtn.setAttribute('data-state', video && video.paused ? 'paused' : 'playing');
+                    playBtn.innerHTML = targetIcon;
+                }
+            }
+
+            function clearInlinePosition(box) {
+                ['top', 'left', 'right', 'bottom', 'transform', 'transition', 'opacity', 'border-radius'].forEach((p) => {
+                    box.style.removeProperty(p);
+                });
+            }
+
+            function layoutMiniBar(offsetX, animate) {
+                const w = Math.min(MINI_W, Math.max(240, window.innerWidth - MARGIN * 2));
+                const left = Math.round((window.innerWidth - w) / 2);
+                const top = Math.max(MARGIN, window.innerHeight - MINI_H - MARGIN);
+                const opacity = offsetX ? String(Math.max(0.18, 1 - Math.abs(offsetX) / 180)) : '1';
+                const trans = animate ? SPRING : 'none';
+
+                miniBar.style.setProperty('left', left + 'px', 'important');
+                miniBar.style.setProperty('top', top + 'px', 'important');
+                miniBar.style.setProperty('width', w + 'px', 'important');
+                miniBar.style.setProperty('height', MINI_H + 'px', 'important');
+                miniBar.style.setProperty('transition', trans, 'important');
+                miniBar.style.setProperty('transform', 'translate3d(' + offsetX + 'px, 0, 0)', 'important');
+                miniBar.style.setProperty('opacity', opacity, 'important');
+
                 const box = getPlayerBox();
                 if (!box || !box.classList.contains('mytube-mini-player')) return;
-                const rect = box.getBoundingClientRect();
-                const top = Math.max(8, rect.top - 10);
-                const left = Math.min(window.innerWidth - 36, rect.right - 18);
-                closeBtn.style.top = top + 'px';
-                closeBtn.style.left = left + 'px';
-                closeBtn.style.right = 'auto';
-                closeBtn.style.bottom = 'auto';
+                const slotW = 132;
+                const isRtl = getComputedStyle(miniBar).direction === 'rtl';
+                const slotLeft = isRtl ? (left + w - slotW) : left;
+                const slotTop = top;
+
+                box.style.setProperty('left', slotLeft + 'px', 'important');
+                box.style.setProperty('top', slotTop + 'px', 'important');
+                box.style.setProperty('border-radius', isRtl ? '0 12px 12px 0' : '12px 0 0 12px', 'important');
+                box.style.setProperty('transition', trans, 'important');
+                box.style.setProperty('transform', 'translate3d(' + offsetX + 'px, 0, 0)', 'important');
+                box.style.setProperty('opacity', opacity, 'important');
             }
 
             function showSpacerFor(box, height) {
@@ -227,9 +334,19 @@ class MainActivity : Activity() {
                 }
             }
 
+            function dismissMiniAndPause() {
+                const video = document.querySelector('video');
+                if (video) video.pause();
+                setMiniPlayer(false);
+                if (location.pathname.startsWith('/watch') && window.history.length > 1 && document.referrer.includes('youtube.com')) {
+                    window.history.back();
+                }
+            }
+
             function setMiniPlayer(enable) {
                 const box = getPlayerBox();
                 const isActive = document.body.classList.contains('mytube-mini-active');
+                resetDetailsOpacity();
                 if (!box) {
                     hideSpacer();
                     if (!enable && isActive) {
@@ -238,20 +355,21 @@ class MainActivity : Activity() {
                     return;
                 }
                 box.classList.remove('mytube-dragging');
-                if (enable === isActive && box.classList.contains('mytube-mini-player') === enable) {
-                    if (enable) positionCloseBtn();
-                    return;
-                }
-                clearInlinePosition(box);
                 hideSpacer();
+
                 if (enable) {
                     box.classList.add('mytube-mini-player');
                     document.body.classList.add('mytube-mini-active');
-                    requestAnimationFrame(positionCloseBtn);
-                    setTimeout(positionCloseBtn, 240);
+                    syncMiniMeta();
+                    layoutMiniBar(0, true);
+                    requestAnimationFrame(() => layoutMiniBar(0, true));
                 } else {
+                    clearInlinePosition(box);
                     box.classList.remove('mytube-mini-player');
                     document.body.classList.remove('mytube-mini-active');
+                    miniBar.style.removeProperty('transform');
+                    miniBar.style.removeProperty('opacity');
+                    miniBar.style.removeProperty('transition');
                 }
             }
 
@@ -263,26 +381,32 @@ class MainActivity : Activity() {
                 }
             }, true);
 
-            closeBtn.addEventListener('click', (e) => {
+            playBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 const video = document.querySelector('video');
-                if (video) video.pause();
-                setMiniPlayer(false);
-                if (location.pathname.startsWith('/watch') && window.history.length > 1 && document.referrer.includes('youtube.com')) {
-                    window.history.back();
+                if (!video) return;
+                if (video.paused) {
+                    video.play().catch(() => {});
+                } else {
+                    video.pause();
                 }
+                syncMiniMeta();
+            }, true);
+
+            closeBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dismissMiniAndPause();
             }, true);
 
             let tracking = false;
-            let mode = null; // 'minimize' | 'move-mini'
+            let mode = null; // 'minimize' | 'mini-swipe'
             let startY = 0;
             let startX = 0;
             let startTime = 0;
             let dragging = false;
-            let miniStartLeft = 0;
-            let miniStartTop = 0;
-            let miniMoved = false;
+            let dismissTimer = null;
             let suppressNextClick = false;
             let dragBoxHeight = 0;
 
@@ -290,35 +414,41 @@ class MainActivity : Activity() {
                 return Boolean(target && target.closest && target.closest('.progress-bar, .ytp-progress-bar-container, ytm-progress-bar, input[type="range"], [role="slider"]'));
             }
 
+            function isMiniButton(target) {
+                return Boolean(target && target.closest && target.closest('#mytube-mini-play, #mytube-mini-close'));
+            }
+
             document.addEventListener('touchstart', (e) => {
                 tracking = false;
                 dragging = false;
                 mode = null;
-                miniMoved = false;
                 if (e.touches.length !== 1) return;
                 if (document.fullscreenElement) return;
-                if (e.target === closeBtn) return;
+                if (isMiniButton(e.target)) return;
 
                 const box = getPlayerBox();
-                if (!box) return;
                 const t = e.touches[0];
 
-                if (box.classList.contains('mytube-mini-player')) {
-                    const rect = box.getBoundingClientRect();
-                    if (t.clientX >= rect.left && t.clientX <= rect.right &&
-                        t.clientY >= rect.top && t.clientY <= rect.bottom) {
+                if (document.body.classList.contains('mytube-mini-active')) {
+                    const barRect = miniBar.getBoundingClientRect();
+                    const boxRect = box ? box.getBoundingClientRect() : null;
+                    const inBar = t.clientX >= barRect.left && t.clientX <= barRect.right && t.clientY >= barRect.top && t.clientY <= barRect.bottom;
+                    const inBox = boxRect && t.clientX >= boxRect.left && t.clientX <= boxRect.right && t.clientY >= boxRect.top && t.clientY <= boxRect.bottom;
+                    if (inBar || inBox) {
+                        if (dismissTimer) {
+                            clearTimeout(dismissTimer);
+                            dismissTimer = null;
+                        }
                         tracking = true;
-                        mode = 'move-mini';
+                        mode = 'mini-swipe';
                         startX = t.clientX;
                         startY = t.clientY;
                         startTime = Date.now();
-                        miniStartLeft = rect.left;
-                        miniStartTop = rect.top;
                     }
                     return;
                 }
 
-                if (!location.pathname.startsWith('/watch')) return;
+                if (!box || !location.pathname.startsWith('/watch')) return;
                 if (isScrubTarget(e.target)) return;
 
                 const rect = box.getBoundingClientRect();
@@ -344,26 +474,14 @@ class MainActivity : Activity() {
                 const dy = t.clientY - startY;
                 const dx = t.clientX - startX;
 
-                if (mode === 'move-mini') {
+                if (mode === 'mini-swipe') {
                     if (!dragging && Math.hypot(dx, dy) > 8) {
                         dragging = true;
-                        miniMoved = true;
                     }
                     if (dragging) {
                         if (e.cancelable) e.preventDefault();
                         e.stopImmediatePropagation();
-                        const w = box.offsetWidth || 200;
-                        const h = box.offsetHeight || 112;
-                        const maxLeft = Math.max(8, window.innerWidth - w - 8);
-                        const maxTop = Math.max(8, window.innerHeight - h - 8);
-                        const newLeft = Math.min(maxLeft, Math.max(8, miniStartLeft + dx));
-                        const newTop = Math.min(maxTop, Math.max(8, miniStartTop + dy));
-                        box.style.setProperty('transition', 'none', 'important');
-                        box.style.setProperty('left', newLeft + 'px', 'important');
-                        box.style.setProperty('top', newTop + 'px', 'important');
-                        box.style.setProperty('right', 'auto', 'important');
-                        box.style.setProperty('bottom', 'auto', 'important');
-                        positionCloseBtn();
+                        layoutMiniBar(dx, false);
                     }
                     return;
                 }
@@ -385,10 +503,15 @@ class MainActivity : Activity() {
                         if (e.cancelable) e.preventDefault();
                         e.stopImmediatePropagation();
                         const moveY = Math.max(0, dy);
-                        const moveX = dx * 0.25;
-                        const scale = Math.max(0.52, 1 - moveY / 720);
+                        const progress = Math.min(1, moveY / 260);
                         box.style.setProperty('transition', 'none', 'important');
-                        box.style.setProperty('transform', 'translate(' + moveX + 'px, ' + moveY + 'px) scale(' + scale + ')', 'important');
+                        box.style.setProperty('transform', 'translate3d(' + (dx * 0.25 * progress) + 'px, ' + moveY + 'px, 0)', 'important');
+                        box.style.setProperty('border-radius', (progress * 16) + 'px', 'important');
+                        const det = getDetailsEl();
+                        if (det) {
+                            det.style.setProperty('transition', 'none');
+                            det.style.setProperty('opacity', String(Math.max(0, 1 - progress * 1.4)));
+                        }
                     }
                 }
             }, { capture: true, passive: false });
@@ -396,26 +519,43 @@ class MainActivity : Activity() {
             function endDrag(e) {
                 if (!tracking) return;
                 const box = getPlayerBox();
-                if (mode === 'move-mini') {
-                    if (box && miniMoved) {
-                        box.style.removeProperty('transition');
-                        positionCloseBtn();
+                const endTouch = e.changedTouches && e.changedTouches[0];
+                const dx = (endTouch ? endTouch.clientX : startX) - startX;
+                const dy = (endTouch ? endTouch.clientY : startY) - startY;
+                const velocity = dy / Math.max(1, Date.now() - startTime);
+
+                if (mode === 'mini-swipe') {
+                    if (Math.abs(dx) > 100) {
+                        const outX = dx > 0 ? window.innerWidth : -window.innerWidth;
+                        layoutMiniBar(outX, true);
+                        suppressNextClick = true;
+                        setTimeout(() => { suppressNextClick = false; }, 300);
+                        dismissTimer = setTimeout(() => {
+                            dismissTimer = null;
+                            dismissMiniAndPause();
+                        }, 220);
+                    } else if (dy < -60) {
                         suppressNextClick = true;
                         setTimeout(() => { suppressNextClick = false; }, 250);
+                        setMiniPlayer(false);
+                    } else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+                        setMiniPlayer(false);
+                    } else {
+                        suppressNextClick = true;
+                        setTimeout(() => { suppressNextClick = false; }, 250);
+                        layoutMiniBar(0, true);
                     }
                 } else if (mode === 'minimize' && box && dragging) {
-                    const endY = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : startY;
-                    const dy = endY - startY;
-                    const velocity = dy / Math.max(1, Date.now() - startTime);
-
                     box.classList.remove('mytube-dragging');
                     clearInlinePosition(box);
                     hideSpacer();
+                    resetDetailsOpacity();
 
-                    if (dy > 90 || (dy > 35 && velocity > 0.45)) {
+                    if (dy > 110 || (dy > 40 && velocity > 0.45)) {
                         setMiniPlayer(true);
                     }
                 }
+
                 tracking = false;
                 dragging = false;
                 mode = null;
@@ -426,7 +566,7 @@ class MainActivity : Activity() {
 
             window.addEventListener('resize', () => {
                 if (document.body.classList.contains('mytube-mini-active')) {
-                    positionCloseBtn();
+                    layoutMiniBar(0, false);
                 }
             });
 
@@ -437,13 +577,15 @@ class MainActivity : Activity() {
                     suppressNextClick = false;
                     return;
                 }
-                if (e.target === closeBtn || e.target === dragHandle) return;
+                if (isMiniButton(e.target) || e.target === dragHandle) return;
                 if (e.target && e.target.closest && e.target.closest('button, .ytp-play-button')) return;
-                const box = getPlayerBox();
-                if (box && box.classList.contains('mytube-mini-player')) {
-                    const rect = box.getBoundingClientRect();
-                    if (e.clientX >= rect.left && e.clientX <= rect.right &&
-                        e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                if (document.body.classList.contains('mytube-mini-active')) {
+                    const barRect = miniBar.getBoundingClientRect();
+                    const box = getPlayerBox();
+                    const boxRect = box ? box.getBoundingClientRect() : null;
+                    const inBar = e.clientX >= barRect.left && e.clientX <= barRect.right && e.clientY >= barRect.top && e.clientY <= barRect.bottom;
+                    const inBox = boxRect && e.clientX >= boxRect.left && e.clientX <= boxRect.right && e.clientY >= boxRect.top && e.clientY <= boxRect.bottom;
+                    if (inBar || inBox) {
                         e.preventDefault();
                         e.stopPropagation();
                         setMiniPlayer(false);
@@ -492,8 +634,12 @@ class MainActivity : Activity() {
                     skipBtn.click();
                 }
 
-                if (!location.pathname.startsWith('/watch') && document.body.classList.contains('mytube-mini-active')) {
-                    setMiniPlayer(false);
+                if (document.body.classList.contains('mytube-mini-active')) {
+                    if (!location.pathname.startsWith('/watch')) {
+                        setMiniPlayer(false);
+                    } else {
+                        syncMiniMeta();
+                    }
                 }
             }, 300);
 
@@ -667,7 +813,7 @@ class MainActivity : Activity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode && ::webView.isInitialized) {
             webView.evaluateJavascript(
-                "(function() { document.querySelectorAll('.mytube-mini-player, .mytube-dragging').forEach(el => { ['top','left','right','bottom','transition','transform'].forEach(p => el.style.removeProperty(p)); el.classList.remove('mytube-mini-player', 'mytube-dragging'); }); const sp = document.getElementById('mytube-player-spacer'); if (sp && sp.parentNode) sp.parentNode.removeChild(sp); document.body?.classList.remove('mytube-mini-active'); document.querySelector('video')?.scrollIntoView({block: 'center'}); })();",
+                "(function() { document.querySelectorAll('.mytube-mini-player, .mytube-dragging').forEach(el => { ['top','left','right','bottom','transition','transform','opacity','border-radius'].forEach(p => el.style.removeProperty(p)); el.classList.remove('mytube-mini-player', 'mytube-dragging'); }); const bar = document.getElementById('mytube-mini-bar'); if (bar) { ['transition','transform','opacity'].forEach(p => bar.style.removeProperty(p)); } const det = document.querySelector('ytm-single-column-watch-next-results-renderer, ytm-watch-next-results-renderer, ytm-item-section-renderer'); if (det) { det.style.removeProperty('opacity'); det.style.removeProperty('transition'); } const sp = document.getElementById('mytube-player-spacer'); if (sp && sp.parentNode) sp.parentNode.removeChild(sp); document.body?.classList.remove('mytube-mini-active'); document.querySelector('video')?.scrollIntoView({block: 'center'}); })();",
                 null
             )
         }
